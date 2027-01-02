@@ -293,24 +293,30 @@ public class SqlEditor {
   }
 
   private void exec() {
+    DatabaseMeta databaseMeta = connection;
+    if (databaseMeta == null) {
+      return;
+    }
+
+    String sqlScript =
+        Utils.isEmpty(wScript.getSelectionText()) ? wScript.getText() : wScript.getSelectionText();
+
     try {
-      DatabaseMeta databaseMeta = connection;
-      if (databaseMeta == null) {
-        return;
-      }
-
-      String sqlScript =
-          Utils.isEmpty(wScript.getSelectionText())
-              ? wScript.getText()
-              : wScript.getSelectionText();
-
       ProgressMonitorDialog pmd = new ProgressMonitorDialog(shell);
       DatabaseProgressCancelWatcher.startIfDesktop(
           pmd, activeDb::get, "Hop-SqlEditor-CancelWatcher");
       pmd.run(true, monitor -> runSqlScriptWithMonitor(monitor, databaseMeta, sqlScript));
-    } catch (InterruptedException | InvocationTargetException e) {
-      if (e instanceof InterruptedException) {
-        Thread.currentThread().interrupt();
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } catch (InvocationTargetException e) {
+      // The work reports a HopDatabaseException itself. Anything else, such as a RuntimeException
+      // or a NoClassDefFoundError of the driver, would otherwise end the run without a word.
+      if (!shell.isDisposed()) {
+        new ErrorDialog(
+            shell,
+            BaseMessages.getString(PKG, "SQLEditor.ErrorExecSQL.Title"),
+            BaseMessages.getString(PKG, "SQLEditor.ErrorExecSQL.Message", sqlScript),
+            e.getCause() != null ? e.getCause() : e);
       }
     }
   }
