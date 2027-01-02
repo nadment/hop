@@ -192,7 +192,8 @@ public class ProgressMonitorDialog {
       Thread.currentThread().interrupt();
     } catch (RuntimeException | Error e) {
       // Else the worker thread ends silently and run() returns as if the work had succeeded.
-      targetException = new InvocationTargetException(e);
+      // The message keeps callers that show getMessage() from showing null.
+      targetException = new InvocationTargetException(e, e.toString());
     } finally {
       // Callers that forget monitor.done() must not leave the modal dialog up forever.
       // dispose() is idempotent, so callers that do call done() are unaffected.

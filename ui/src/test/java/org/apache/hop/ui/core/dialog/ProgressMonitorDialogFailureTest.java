@@ -18,6 +18,7 @@
 package org.apache.hop.ui.core.dialog;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -48,6 +49,8 @@ class ProgressMonitorDialogFailureTest {
     InvocationTargetException thrown =
         assertThrows(InvocationTargetException.class, dialog::throwFailure);
     assertSame(failure, thrown.getCause());
+    // Callers that show getMessage() must not show null.
+    assertEquals(failure.toString(), thrown.getMessage());
   }
 
   @Test
