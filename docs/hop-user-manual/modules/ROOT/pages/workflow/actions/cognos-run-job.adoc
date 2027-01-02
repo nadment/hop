@@ -1,0 +1,88 @@
+////
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+  http://www.apache.org/licenses/LICENSE-2.0
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+////
+:documentationPath: /workflow/actions/
+:language: en_US
+:description: The Cognos Analytics job action runs a job of IBM Cognos Analytics and waits for its end.
+:page-marketplace: hop-action-cognos
+
+= Cognos Analytics job
+
+== Description
+
+The `Cognos Analytics job` action runs a job of IBM Cognos Analytics: a sequence of steps, such as reports, defined in the Content Store.
+By default it waits for the end of the job, and fails when the job fails.
+
+The job is run through the SOAP interface of the BI Bus, as the Cognos Analytics SDK describes it: the Mashup Service doesn't run jobs.
+The action runs it with the `run` of the `jobService`, then reads its history with the `contentManagerService` until the job has ended.
+
+TIP: A job can also run administration tasks, such as a Content Store export. To back up the Content Store from a workflow, for example, create in Cognos Analytics an export of the whole Content Store (*Manage* > *Administration console* > *Configuration* > *Content Administration*, then *New Export*), add it as a step of a job, then run this job with this action. The export is written to the deployment folder of the Cognos Analytics server, and its end is waited for as for any job.
+
+== Prerequisites
+
+* A xref:metadata-types/cognos-connection.adoc[Cognos Analytics Connection] with the URL of the server and the account the job is run with.
+* The account can run the job and read its history.
+
+== Options
+
+The options are on two tabs: *General* for the job and its wait, *Parameters* for the values given to its steps.
+
+[options="header", width="90%", cols="1,3a"]
+|===
+|Option|Description
+|Action name|The name of the action in the workflow.
+|Cognos Analytics connection|The connection: the server and the account the job is run with.
+|Job|The job to run:
+
+* its search path, such as `/content/folder[@name='Sales']/jobDefinition[@name='Nightly']`, the root of the team content being `/content`;
+* its store ID, such as `i0E130B9A0A21463582535CF2D47B45F8`;
+* or its path, such as `Team Content/Sales/Nightly`, `~` being the My Folders of the user: it is turned into a search path that looks for each folder and the job by name, whatever the name of the root in the language of the server.
+
+*Browse...* lists the jobs the account can see, with one `query` of the Content Store, and lets you pick one, typing part of its path as the portal shows it, such as `Team Content/Sales/Nightly`: its search path is put in the field.
+|Wait for the end of the job|On by default: the action waits for the end of the job, and fails when the job doesn't succeed.
+Off, the action succeeds once the job is submitted, without waiting for it.
+|Polling interval (seconds)|How often the history of the job is read while it runs: 10 seconds by default.
+|Parameters|The values of the parameters of the job, given to its steps: the name of the parameter as it is in the reports of the job, and its value.
+The value uses the syntax of the prompts, as for the xref:workflow/actions/cognos-run-report.adoc[Cognos Analytics report] action: a date is `YYYY-MM-DD`, such as `2027-10-01`.
+The rows without a name are ignored.
+*Get parameters* reads the steps of the job, and of the jobs its steps run, through the `query` of the `contentManagerService`, then the prompts of their reports through the `reportPrompts` resource of the Mashup Service, as for a report.
+It adds them to the table without value, asking, when it already has parameters, whether to add only the new ones or to clear it first, as for a report.
+A step without prompt page, such as an agent, is skipped, and only the first prompt page of each report is read.
+|===
+
+All the options accept variables.
+
+== Result
+
+[options="header", width="90%", cols="1,3"]
+|===
+|Result|Value
+|True|The job succeeded, or was submitted when its end isn't waited for.
+|False|The job can't be run, doesn't succeed, or the workflow is stopped while waiting: the job is then cancelled. The number of errors is 1.
+|===
+
+When the job doesn't succeed, the log tells the status of its history, such as `failed` or `cancelled`, and the error messages of its steps.
+
+== Troubleshooting
+
+[options="header", width="90%", cols="1,3"]
+|===
+|Error|Cause
+|CAM-AAA-... Unable to authenticate|The namespace, the user or the password is wrong.
+|HTTP 401 or 403|The account can't run the job, or the session has expired.
+|Cognos Analytics answered ... with HTTP status 500|The server refused the job: no job with this search path, or the account can't run it. The message of the server follows the status.
+|Cognos Analytics job ... ended with status failed|A step of the job failed: its messages follow, such as a prompt without value in a report of the job.
+|===

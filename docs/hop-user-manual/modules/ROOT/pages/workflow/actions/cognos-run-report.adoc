@@ -1,0 +1,108 @@
+////
+Licensed to the Apache Software Foundation (ASF) under one
+or more contributor license agreements.  See the NOTICE file
+distributed with this work for additional information
+regarding copyright ownership.  The ASF licenses this file
+to you under the Apache License, Version 2.0 (the
+"License"); you may not use this file except in compliance
+with the License.  You may obtain a copy of the License at
+  http://www.apache.org/licenses/LICENSE-2.0
+Unless required by applicable law or agreed to in writing,
+software distributed under the License is distributed on an
+"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+KIND, either express or implied.  See the License for the
+specific language governing permissions and limitations
+under the License.
+////
+:documentationPath: /workflow/actions/
+:language: en_US
+:description: The Cognos Analytics report action runs a report of IBM Cognos Analytics and writes its output to a file.
+:page-marketplace: hop-action-cognos
+
+= Cognos Analytics report
+
+== Description
+
+The `Cognos Analytics report` action runs a report of IBM Cognos Analytics and writes its output to a file, in one of the formats of Cognos Viewer: PDF, CSV, Excel, XML...
+
+The report is run through the `outputFormat` resource of the REST interface of the Mashup Service (CMS), asynchronously: the action polls the server every 2 seconds until the output comes, then writes it.
+
+== Prerequisites
+
+* A xref:metadata-types/cognos-connection.adoc[Cognos Analytics Connection] with the URL of the server and the account the report is run with.
+* The account can run the report, and the report supports the output format.
+
+== Options
+
+The options are on two tabs: *General* for the report, its output and the file, *Parameters* for the values of the prompts.
+
+[options="header", width="90%", cols="1,3a"]
+|===
+|Option|Description
+|Action name|The name of the workflow action.
+|Cognos Analytics connection|The xref:metadata-types/cognos-connection.adoc[Cognos Analytics Connection]: the server and the account.
+|Report|The report to run, identified by:
+
+* its path, such as `Team Content/Sales/Orders`, `~` being the My Folders of the user.
+Its root is named in the language of the server, such as `Contenu de l'équipe` on a French server;
+* its search path, as *Browse...* gives it, starting with `/` or `CAMID(`, such as `/content/folder[@name='Sales']/report[@name='Orders']`;
+* or its store ID, `i` then 32 hexadecimal digits, such as `i0E130B9A0A21463582535CF2D47B45F8`. The store ID of a report differs from one Cognos installation to another.
+
+*Browse...* lists the reports and the report views the user of the connection can see, through one `query` of the Content Store per class, with the BI Bus (SOAP) interface of the connection: the listing is quick whatever the number of folders.
+You pick one typing part of its path, as the portal shows it, such as `Team Content/Sales/Orders`, a report view being marked as such: its search path is put in the field.
+|Output format|The output format, as Cognos Analytics names it:
+
+* `PDF`: a PDF document, laid out as the report is printed;
+* `CSV`: the data of the report as text, one row per line;
+* `spreadsheetML`: an Excel workbook (`.xlsx`) keeping the layout of the report, "Excel" in the Cognos portal;
+* `xlsxData`: an Excel workbook (`.xlsx`) with the data only, without the layout, "Excel data" in the portal.
+Only the first list of the report is written; a crosstab or a chart makes the report fail;
+* `XLWA`: an Excel 2002 web archive (`.xls`);
+* `XML`: the data of the report as XML;
+* `MHT`: the report as a web page in a single file (`.mht`), to open in a browser.
+
+For these formats the case is not significant: `SpreadsheetML` is sent as `spreadsheetML`.
+A report supports some of the formats only.
+Once a report is picked with *Browse...*, the list offers the formats Cognos Analytics gives for this report, through the `outputFormats` resource of the Mashup Service; the format set is kept.
+|File|The file the output is written to, replaced when it exists; any VFS file.
+Its folder is created when it doesn't exist.
+When the output format is changed in the dialog, the file takes its extension, such as `.pdf` or `.xlsx`: a file without extension gets it, a file with the extension of another format has it replaced. Another extension, or a file ending with a variable, is kept.
+|Save the output in Cognos Analytics|Saves a version of the output in the Content Store as well, when the properties of the report allow it.
+|Add the file to the result files|On by default: adds the file written to the result files of the action, for the next actions of the workflow.
+|Parameters|The values of the prompts of the report: the name of the parameter as it is in the report, as *Get parameters* gives it, and its value.
+The value uses the syntax of the Mashup Service, whatever the language of the server:
+
+* a number: `2024`;
+* a date: `YYYY-MM-DD`, such as `2027-10-01`;
+* a date and time: `YYYY-MM-DDTHH:MM:SS`, such as `2027-10-01T08:30:00`;
+* a boolean: the value the prompt of the report uses, such as `true` and `false`, or `1` and `0`;
+* a range: `start:end`, such as `1156:1156` or `2027-01-01:2027-12-31`;
+* `<NULL>` for a null value, `<NONE>` to skip an optional prompt.
+
+When the parameter is a text in the report, the value is given as the data is, such as a date `01/10/2027`.
+The rows without a name are ignored.
+*Get parameters* reads the prompts of the report from Cognos Analytics, through the `reportPrompts` resource of the Mashup Service: the controls of its first prompt page, those the layout only uses included. It adds them to the table, without value.
+When the table already has parameters, you choose, as for the fields of a transform, to add only the ones it doesn't have yet, keeping the values set (*Add new*), or to clear it first (*Clear and add all*).
+|===
+
+All the options accept variables.
+
+== Result
+
+[options="header", width="90%", cols="1,3"]
+|===
+|Result|Value
+|True|The output of the report is written to the file.
+|False|The report can't be run, fails, or the workflow is stopped while waiting: the file isn't kept. The number of errors is 1.
+|===
+
+== Troubleshooting
+
+[options="header", width="90%", cols="1,3"]
+|===
+|Error|Cause
+|Cognos Analytics refused user ..., it asks for: CAMPassword|The namespace, the user or the password is wrong.
+|Cognos Analytics refuses an anonymous access|The server needs a user: set it in the connection.
+|HTTP 401 or 403|The account can't run the report, or the session has expired.
+|Cognos Analytics answered ... with HTTP status ...|The server refused or failed the report: no report with this path, a prompt missing or with a wrong value, a format the report doesn't support... The message of the server follows the status.
+|===

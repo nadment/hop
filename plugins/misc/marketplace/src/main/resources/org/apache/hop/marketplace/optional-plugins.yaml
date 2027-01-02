@@ -123,6 +123,12 @@ plugins:
   #
   # Technology
   #
+  - artifactId: hop-action-cognos
+    name: Cognos Analytics
+    category: Technology
+    description: Workflow actions and connection metadata type that run a report of IBM Cognos Analytics and write its output to a file, through the Mashup Service, or run a job of Cognos Analytics and wait for its end.
+    installPath: plugins/actions/cognos
+    modulePath: plugins/actions/cognos
   - artifactId: hop-action-dbt
     name: dbt
     category: Technology

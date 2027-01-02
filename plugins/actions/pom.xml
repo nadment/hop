@@ -35,6 +35,7 @@
         <module>checkdatacatalog</module>
         <module>checkdbconnection</module>
         <module>checkfilelocked</module>
+        <module>cognos</module>
         <module>columnsexist</module>
         <module>copyfiles</module>
         <module>copymoveresultfilenames</module>
