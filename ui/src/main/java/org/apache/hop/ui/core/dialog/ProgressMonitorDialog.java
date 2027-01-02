@@ -85,7 +85,11 @@ public class ProgressMonitorDialog {
       scheduleBackgroundWork(runnable);
       pumpDisplayUntilShellDisposed();
     } finally {
-      parent.setCursor(oldCursor);
+      // The modal shell is gone while the event loop waits for the work, so the user may have
+      // closed the parent: a "Widget is disposed" here would replace the failure of the work.
+      if (!parent.isDisposed()) {
+        parent.setCursor(oldCursor);
+      }
     }
   }
 
