@@ -83,7 +83,7 @@ public class ProgressMonitorDialog {
     parent.setCursor(display.getSystemCursor(SWT.CURSOR_WAIT));
     try {
       scheduleBackgroundWork(runnable);
-      pumpDisplayUntilShellDisposed();
+      pumpDisplayUntilWorkEnded();
     } finally {
       // The modal shell is gone while the event loop waits for the work, so the user may have
       // closed the parent: a "Widget is disposed" here would replace the failure of the work.
@@ -216,27 +216,15 @@ public class ProgressMonitorDialog {
     }
   }
 
-  private void pumpDisplayUntilShellDisposed()
-      throws InvocationTargetException, InterruptedException {
-    while (!shell.isDisposed()) {
-      if (interruptedException != null || targetException != null) {
-        dispose();
-        throwFailure();
-      }
-      dispatchOrSleep();
-    }
-    // A work that calls monitor.done() closes the shell before it ends: its failure is only known
-    // once it has ended. The events are still dispatched, for a work that calls syncExec.
+  private void pumpDisplayUntilWorkEnded() throws InvocationTargetException, InterruptedException {
+    // Not until the shell is disposed: a work that calls monitor.done() closes it before it ends,
+    // and its failure is only known once it has ended. The worker disposes the shell itself.
     while (!workEnded && !display.isDisposed()) {
-      dispatchOrSleep();
+      if (!display.readAndDispatch()) {
+        display.sleep();
+      }
     }
     throwFailure();
-  }
-
-  private void dispatchOrSleep() {
-    if (!display.readAndDispatch()) {
-      display.sleep();
-    }
   }
 
   /** Throws what the work ended with, if it did not end normally. */

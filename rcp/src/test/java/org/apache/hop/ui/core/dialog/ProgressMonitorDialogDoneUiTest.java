@@ -17,16 +17,15 @@
 
 package org.apache.hop.ui.core.dialog;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.reflect.InvocationTargetException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.hop.core.IRunnableWithProgress;
 import org.apache.hop.ui.testing.SwtBotTestBase;
-import org.eclipse.swt.widgets.Shell;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -37,86 +36,80 @@ class ProgressMonitorDialogDoneUiTest extends SwtBotTestBase {
   /** Long enough for the event loop to see the shell disposed before the work has failed. */
   private static final long FAILURE_DELAY_MS = 300;
 
-  /** Far beyond the time the work takes: past it, run() is stuck. */
-  private static final int TIMEOUT_MS = 60_000;
-
-  private Shell shell;
-
-  @BeforeEach
-  void createShell() {
-    shell = new Shell(display);
-  }
-
-  @AfterEach
-  void disposeShell() {
-    if (shell != null && !shell.isDisposed()) {
-      shell.dispose();
-    }
-  }
-
   @Test
   void aFailureAfterDoneIsPassedOn() {
     InvocationTargetException failure = new InvocationTargetException(new Exception("Logon"));
 
-    InvocationTargetException thrown =
-        assertThrows(
-            InvocationTargetException.class,
-            () ->
-                runWithin(
-                    monitor -> {
-                      monitor.done();
-                      Thread.sleep(FAILURE_DELAY_MS);
-                      throw failure;
-                    }));
-
-    assertSame(failure, thrown);
+    assertSame(
+        failure,
+        runWithin(
+            afterDone(
+                monitor -> {
+                  throw failure;
+                })));
   }
 
   @Test
   void aRuntimeExceptionAfterDoneIsPassedOn() {
     IllegalStateException failure = new IllegalStateException("Unexpected answer");
 
-    InvocationTargetException thrown =
-        assertThrows(
-            InvocationTargetException.class,
-            () ->
-                runWithin(
-                    monitor -> {
-                      monitor.done();
-                      Thread.sleep(FAILURE_DELAY_MS);
-                      throw failure;
-                    }));
+    Exception thrown =
+        runWithin(
+            afterDone(
+                monitor -> {
+                  throw failure;
+                }));
 
-    assertSame(failure, thrown.getCause());
+    assertSame(failure, assertInstanceOf(InvocationTargetException.class, thrown).getCause());
   }
 
   @Test
   void aWorkThatCallsSyncExecAfterDoneEnds() {
-    assertDoesNotThrow(
-        () ->
-            runWithin(
-                monitor -> {
-                  monitor.done();
-                  shell.getDisplay().syncExec(() -> shell.setText("Done"));
-                }));
+    assertNull(
+        runWithin(
+            monitor -> {
+              monitor.done();
+              display.syncExec(() -> {});
+            }));
   }
 
   /**
-   * Runs the work in the dialog, failing instead of hanging the build when run() doesn't return:
-   * the timer throws out of the event loop of the dialog.
+   * Calls monitor.done(), gives the event loop time to see the shell disposed, then runs the rest.
    */
-  private void runWithin(IRunnableWithProgress work)
-      throws InvocationTargetException, InterruptedException {
-    Runnable deadline =
-        () -> {
-          throw new AssertionError(
-              "ProgressMonitorDialog.run() did not return within " + TIMEOUT_MS + " ms");
-        };
-    display.timerExec(TIMEOUT_MS, deadline);
-    try {
-      new ProgressMonitorDialog(shell).run(false, work);
-    } finally {
-      display.timerExec(-1, deadline);
-    }
+  private static IRunnableWithProgress afterDone(IRunnableWithProgress rest) {
+    return monitor -> {
+      monitor.done();
+      Thread.sleep(FAILURE_DELAY_MS);
+      rest.run(monitor);
+    };
+  }
+
+  /**
+   * Runs the work in the dialog and returns what run() threw, or null. The harness ends the test
+   * instead of hanging the build when run() doesn't return.
+   */
+  private Exception runWithin(IRunnableWithProgress work) {
+    AtomicReference<Exception> thrown = new AtomicReference<>();
+    CountDownLatch ended = new CountDownLatch(1);
+    withDialog(
+        parent -> {
+          try {
+            new ProgressMonitorDialog(parent).run(false, work);
+          } catch (InvocationTargetException | InterruptedException e) {
+            thrown.set(e);
+          } finally {
+            ended.countDown();
+          }
+        },
+        // The harness closes the shells left open once the interactions return: they wait for
+        // run() so as not to cancel the work.
+        bot -> {
+          try {
+            ended.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+        });
+    return thrown.get();
   }
 }
